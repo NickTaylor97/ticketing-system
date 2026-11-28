@@ -1,0 +1,74 @@
+# Local infrastructure with production builds of the web and API apps.
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+      pull: false
+      args:
+        API_URL: http://api:3001
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    init: true
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+      pull: false
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-3001}:3001"
+    environment:
+      API_PORT: "3001"
+      # Available for future database integration in NestJS.
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: ticketing
+      PGUSER: ticketing
+      PGPASSWORD: ${POSTGRES_PASSWORD:-ticketing_local_only}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    init: true
+    restart: unless-stopped
+
+  db:
+    image: postgres:17.5
+    pull_policy: missing
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_DB: ticketing
+      POSTGRES_USER: ticketing
+      # This default is for local use only.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ticketing_local_only}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

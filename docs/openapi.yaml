@@ -1,0 +1,901 @@
+openapi: 3.0.3
+info:
+  title: Ticketing API
+  version: 1.0.0
+tags:
+  - name: Users
+  - name: Events
+  - name: Reservations
+  - name: Tickets
+  - name: Event approvals
+paths:
+  /users:
+    post:
+      tags:
+        - Users
+      operationId: createUser
+      summary: Register a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Invalid request, parameter, header, or validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /users/login:
+    post:
+      tags:
+        - Users
+      operationId: loginUser
+      summary: Dummy user login to check user exists
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Invalid request, parameter, header, or validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: User identity is missing or email lookup failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /users/{userId}:
+    get:
+      tags:
+        - Users
+      operationId: getUser
+      summary: Get a user profile
+      parameters:
+        - $ref: "#/components/parameters/userId"
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Invalid request, parameter, header, or validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Requested resource was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /events:
+    get:
+      tags:
+        - Events
+      operationId: listEvents
+      summary: List published events
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Event"
+        "500":
+          description: Unexpected server or database error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      tags:
+        - Events
+      operationId: createEvent
+      summary: Create and publish an event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEventRequest"
+      responses:
+        "201":
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateEventResponse"
+        "400":
+          description: Invalid request, parameter, header, or validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /events/{eventId}/reservations:
+    post:
+      tags:
+        - Reservations
+      operationId: createReservation
+      summary: Reserve tickets
+      parameters:
+        - $ref: "#/components/parameters/eventId"
+        - $ref: "#/components/parameters/UserIdHeader"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReservationRequest"
+      responses:
+        "201":
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateReservationResponse"
+        "400":
+          description: Invalid request, parameter, header, or validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Requested resource was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Duplicate request, insufficient tickets, existing
+            active hold, or event unavailable.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/Error"
+                  - $ref: "#/components/schemas/IdempotencyError"
+  /events/{eventId}/reservations/{reservationId}/confirm:
+    post:
+      tags:
+        - Reservations
+      operationId: confirmReservation
+      summary: Confirm a reservation
+      parameters:
+        - $ref: "#/components/parameters/eventId"
+        - $ref: "#/components/parameters/reservationId"
+        - $ref: "#/components/parameters/UserIdHeader"
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservation"
+        "400":
+          description: Invalid request, parameter, header, or validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Requested resource was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Request conflicts with current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /tickets/mine:
+    get:
+      tags:
+        - Tickets
+      operationId: listMyTickets
+      summary: List tickets from confirmed reservations
+      parameters:
+        - $ref: "#/components/parameters/UserIdHeader"
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyTicketsResponse"
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              description: Prevents shared caching of user tickets.
+        "400":
+          description: Invalid request, parameter, header, or validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: User identity is missing or email lookup failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /event-approvals:
+    get:
+      tags:
+        - Event approvals
+      operationId: listEventApprovals
+      summary: List event approval suggestions
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - pending
+              - approved
+              - rejected
+              - all
+            default: pending
+      description: Ordered by creation time descending, then ID descending. No user header is required.
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventApprovalsResponse"
+        "400":
+          description: Invalid request, parameter, header, or validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /event-approvals/{approvalId}/approve:
+    post:
+      tags:
+        - Event approvals
+      operationId: approveEventApproval
+      summary: Approve a suggestion
+      parameters:
+        - $ref: "#/components/parameters/approvalId"
+        - $ref: "#/components/parameters/UserIdHeader"
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventApproval"
+        "400":
+          description: Invalid request, parameter, header, or validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Requested resource was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /event-approvals/{approvalId}/reject:
+    post:
+      tags:
+        - Event approvals
+      operationId: rejectEventApproval
+      summary: Reject a suggestion
+      parameters:
+        - $ref: "#/components/parameters/approvalId"
+        - $ref: "#/components/parameters/UserIdHeader"
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventApproval"
+        "400":
+          description: Invalid request, parameter, header, or validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Requested resource was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  parameters:
+    UserIdHeader:
+      name: x-user-id
+      in: header
+      required: true
+      description: User UUID. The current app trusts this header; it does not authenticate.
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-generated UUID. Reuse for retries of the same booking; use a new key for a new booking.
+      schema:
+        type: string
+        format: uuid
+    eventId:
+      name: eventId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    userId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    reservationId:
+      name: reservationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    approvalId:
+      name: approvalId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    CreateUserRequest:
+      type: object
+      required:
+        - email
+        - firstName
+        - lastName
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 15
+          maxLength: 128
+      additionalProperties: false
+    LoginRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      additionalProperties: false
+    User:
+      type: object
+      required:
+        - id
+        - email
+        - firstName
+        - lastName
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        firstName:
+          type: string
+        lastName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreateEventRequest:
+      type: object
+      required:
+        - title
+        - category
+        - startsAtLocal
+        - timeZone
+        - venue
+        - description
+        - inventoryPools
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        category:
+          type: string
+          enum:
+            - Music
+            - Arts & culture
+            - Food & drink
+            - Comedy
+            - Outdoors
+        startsAtLocal:
+          type: string
+          pattern: ^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$
+          example: 2027-01-15T17:00
+          description: 
+        timeZone:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^(?![+-])
+          example: Pacific/Auckland
+          description: Named IANA timezone; numeric UTC offsets are rejected.
+        venue:
+          type: string
+          minLength: 1
+          maxLength: 300
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        inventoryPools:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateInventoryPoolRequest"
+          minItems: 1
+          maxItems: 50
+          description: Pool names must be unique after trimming and ignoring case.
+      additionalProperties: false
+    CreateInventoryPoolRequest:
+      type: object
+      required:
+        - name
+        - allocationType
+        - capacity
+        - ticketTypes
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        allocationType:
+          type: string
+          enum:
+            - unallocated
+            - allocated
+        capacity:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        ticketTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateTicketTypeRequest"
+          minItems: 1
+          maxItems: 50
+          description: Ticket type names must be unique within a pool after trimming and ignoring case.
+      additionalProperties: false
+    CreateTicketTypeRequest:
+      type: object
+      required:
+        - name
+        - price
+        - salesOpenAtLocal
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        price:
+          type: string
+          pattern: ^(0|[1-9]\d{0,6})(\.\d{1,2})?$
+          example: "49.50"
+          description: Decimal NZD amount encoded as a string.
+        salesOpenAtLocal:
+          type: string
+          pattern: ^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$
+          example: 2027-01-15T17:00
+      additionalProperties: false
+    Event:
+      type: object
+      required:
+        - id
+        - title
+        - category
+        - startsAt
+        - timeZone
+        - venue
+        - description
+        - image
+        - tag
+        - featured
+        - inventoryPools
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        category:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+        venue:
+          type: string
+        description:
+          type: string
+        image:
+          type: string
+        tag:
+          type: array
+          items:
+            type: string
+        featured:
+          type: boolean
+        inventoryPools:
+          type: array
+          items:
+            $ref: "#/components/schemas/InventoryPool"
+    CreateEventResponse:
+      allOf:
+        - $ref: "#/components/schemas/Event"
+        - type: object
+          required:
+            - status
+          properties:
+            status:
+              type: string
+              enum:
+                - draft
+                - published
+                - cancelled
+    InventoryPool:
+      type: object
+      required:
+        - id
+        - name
+        - allocationType
+        - capacity
+        - ticketTypes
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        allocationType:
+          type: string
+          enum:
+            - unallocated
+            - allocated
+        capacity:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        ticketTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketType"
+    TicketType:
+      type: object
+      required:
+        - id
+        - name
+        - priceCents
+        - currency
+        - salesOpenAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        priceCents:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          example: NZD
+        salesOpenAt:
+          type: string
+          format: date-time
+    CreateReservationRequest:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReservationItem"
+          minItems: 1
+      additionalProperties: false
+    ReservationItem:
+      type: object
+      required:
+        - inventoryPoolId
+        - quantity
+      properties:
+        inventoryPoolId:
+          type: string
+          format: uuid
+          description: UUID version 4.
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      additionalProperties: false
+    Reservation:
+      type: object
+      required:
+        - id
+        - userId
+        - eventId
+        - status
+        - expiresAt
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - pending
+            - expired
+            - cancelled
+            - confirmed
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreateReservationResponse:
+      type: object
+      required:
+        - reservation
+        - ticketIds
+      properties:
+        reservation:
+          $ref: "#/components/schemas/Reservation"
+        ticketIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+    MyTicket:
+      type: object
+      required:
+        - id
+        - reservationId
+        - event
+        - inventoryPool
+        - ticketType
+      properties:
+        id:
+          type: string
+          format: uuid
+        reservationId:
+          type: string
+          format: uuid
+        event:
+          type: object
+          required:
+            - id
+            - name
+            - startsAt
+            - timeZone
+            - venue
+            - status
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            startsAt:
+              type: string
+              format: date-time
+            timeZone:
+              type: string
+            venue:
+              type: string
+            status:
+              type: string
+              enum:
+                - draft
+                - published
+                - cancelled
+        inventoryPool:
+          type: object
+          required:
+            - name
+            - allocationType
+          properties:
+            name:
+              type: string
+            allocationType:
+              type: string
+              enum:
+                - unallocated
+                - allocated
+        ticketType:
+          type: string
+          nullable: true
+    MyTicketsResponse:
+      type: object
+      required:
+        - tickets
+      properties:
+        tickets:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyTicket"
+    EventApproval:
+      type: object
+      required:
+        - id
+        - type
+        - status
+        - event
+        - title
+        - description
+        - context
+        - createdAt
+        - resolvedAt
+        - resolvedBy
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - selling_out_tag
+        status:
+          type: string
+          enum:
+            - pending
+            - approved
+            - rejected
+        event:
+          type: object
+          required:
+            - id
+            - name
+            - tag
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            tag:
+              type: array
+              items:
+                type: string
+        title:
+          type: string
+        description:
+          type: string
+        context:
+          type: object
+          additionalProperties: true
+          description: Inventory snapshot at suggestion time, not live availability.
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        resolvedBy:
+          type: string
+          format: uuid
+          nullable: true
+    EventApprovalsResponse:
+      type: object
+      required:
+        - approvals
+      properties:
+        approvals:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventApproval"
+    Error:
+      type: object
+      required:
+        - statusCode
+        - message
+      properties:
+        statusCode:
+          type: integer
+        message:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+        error:
+          type: string
+    IdempotencyError:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - ALREADY_PROCESSED
+            - IDEMPOTENCY_KEY_REUSED
+            - IDEMPOTENCY_RETRY_REQUIRED
+        message:
+          type: string

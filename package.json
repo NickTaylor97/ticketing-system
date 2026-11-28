@@ -1,0 +1,30 @@
+{
+  "name": "ticketing-system",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=26.13.1 <27"
+  },
+  "scripts": {
+    "dev": "concurrently --kill-others --names web,api \"npm run dev:web\" \"npm run dev:api\"",
+    "dev:web": "npm run dev --workspace=@ticketing/web",
+    "dev:api": "npm run dev --workspace=@ticketing/api",
+    "build": "npm run build --workspaces",
+    "start": "concurrently --kill-others --names web,api \"npm run start:web\" \"npm run start:api\"",
+    "start:web": "npm run start --workspace=@ticketing/web",
+    "start:api": "npm run start --workspace=@ticketing/api",
+    "lint": "npm run lint --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces --if-present",
+    "test:transactions": "npm run test:transactions --workspace=@ticketing/api",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7",
+    "prettier": "^3.10.1"
+  }
+}

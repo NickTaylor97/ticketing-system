@@ -1,0 +1,108 @@
+erDiagram
+    direction LR
+
+    users ||..o{ reservations : places
+    events ||..o{ reservations : receives
+    events ||..o{ inventory_pools : contains
+    inventory_pools ||..o{ ticket_types : offers
+    inventory_pools ||..o{ tickets : contains
+    ticket_types |o..o{ tickets : categorizes
+    reservations |o..o{ tickets : holds
+    users ||..o{ idempotency_requests : submits
+    events ||..o{ idempotency_requests : scopes
+    events ||..o{ event_approvals : has
+    users |o..o{ event_approvals : resolves
+
+    users {
+        uuid id PK
+        text email UK
+        text first_name
+        text last_name
+        text hashed_password
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    events {
+        uuid id PK
+        text name
+        text category
+        timestamptz starts_at
+        text time_zone
+        text venue
+        text description
+        text image
+        text[] tag
+        boolean featured
+        text status "draft | published | cancelled"
+        timestamptz created_at
+    }
+
+    inventory_pools {
+        uuid id PK
+        uuid event_id FK
+        text name
+        text allocation_type "unallocated | allocated"
+        integer capacity "Greater than zero"
+    }
+
+    ticket_types {
+        uuid id PK
+        uuid inventory_pool_id FK
+        text name
+        integer price_cents "Zero or greater"
+        text currency
+        timestamptz sales_open_at
+    }
+
+    tickets {
+        uuid id PK
+        uuid inventory_pool_id FK
+        uuid ticket_type_id FK "Nullable"
+        uuid reservation_id FK "Nullable"
+    }
+
+    reservations {
+        uuid id PK
+        uuid user_id FK
+        uuid event_id FK
+        text status "pending | expired | cancelled | confirmed"
+        timestamptz expires_at "After created_at"
+        timestamptz created_at
+        timestamptz updated_at "At or after created_at"
+    }
+
+    idempotency_requests {
+        uuid id PK
+        uuid user_id FK
+        uuid event_id FK
+        text operation "Nonempty after trimming"
+        uuid idempotency_key
+        text request_hash "Nonempty after trimming"
+        timestamptz created_at
+        timestamptz updated_at "At or after created_at"
+    }
+
+    event_approvals {
+        uuid id PK
+        uuid event_id FK
+        text type
+        text status "pending | approved | rejected"
+        jsonb context
+        timestamptz created_at
+        timestamptz resolved_at "Nullable"
+        uuid resolved_by FK "Nullable"
+    }
+
+    %% Source: apps/api/src/db/entities/*.entity.ts
+    %% All columns are NOT NULL unless marked Nullable.
+    %% Dashed lines are non-identifying relationships: every table has its own UUID PK.
+    %% Composite uniqueness (not individual-column UKs):
+    %% reservations: UNIQUE (user_id, event_id) WHERE status = 'pending'.
+    %% idempotency_requests: UNIQUE (user_id, event_id, operation, idempotency_key).
+    %% event_approvals: UNIQUE (event_id, type).
+    %% ON DELETE CASCADE: events -> inventory_pools, events -> event_approvals,
+    %%                    inventory_pools -> ticket_types.
+    %% ON DELETE SET NULL: users -> event_approvals.resolved_by.
+    %% Other foreign keys use RESTRICT, except tickets.inventory_pool_id
+    %% which uses TypeORM's default NO ACTION.

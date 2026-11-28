@@ -1,0 +1,35 @@
+# Only build inputs belong in the Docker context.
+**
+!package.json
+!package-lock.json
+!apps/
+!apps/web/
+!apps/web/package.json
+!apps/web/next.config.ts
+!apps/web/tsconfig.json
+!apps/web/scripts/
+!apps/web/scripts/**
+!apps/web/src/
+!apps/web/src/**
+!apps/web/public/
+!apps/web/public/**
+!apps/api/
+!apps/api/package.json
+!apps/api/nest-cli.json
+!apps/api/tsconfig.json
+!apps/api/src/
+!apps/api/src/**
+
+# Never send generated dependencies or build output.
+**/node_modules
+**/.next
+**/dist
+**/*.tsbuildinfo
+
+# Keep local credentials out even if added under an allowed folder.
+**/.env*
+**/*.key
+**/*.pem
+**/*.secret
+**/*.secrets
+**/*.credentials
