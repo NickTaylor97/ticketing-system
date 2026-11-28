@@ -25,6 +25,43 @@ dist/
 .DS_Store
 *.pem
 
+# local credentials and private keys
+*.key
+*.p12
+*.pfx
+*.pkcs12
+*.cred
+*.credentials
+*.secret
+*.secrets
+*.kubeconfig
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+.npmrc
+.aws/
+.ssh/
+.kube/
+
+# local databases, backups, and logs
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.backup
+*.log
+postgres_data/
+pgdata/
+
+# editor and local tool state
+.idea/
+.vscode/
+.codex/
+*.swp
+*.swo
+*~
+
 # debug
 npm-debug.log*
 yarn-debug.log*
